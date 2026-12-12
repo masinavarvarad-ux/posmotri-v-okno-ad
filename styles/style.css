@@ -203,6 +203,11 @@ ol {
   outline-offset: 1px;
 }
 
+.button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
 .filters__submit {
   align-self: flex-end;
   min-inline-size: 194px;

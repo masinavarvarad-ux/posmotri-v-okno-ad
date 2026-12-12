@@ -1,75 +1,79 @@
 const PRELOADER_DELAY = 1200;
 const CARDS_PER_PAGE = 5;
 const BASE_URL = 'https://v-content.practicum-team.ru';
-
 const API_URL = `${BASE_URL}/api/videos`;
 
-const videoList = document.querySelector('.video-list');
-const resultsContainer = document.querySelector('.sidebar__results');
-const videoScreen = document.querySelector('.player__screen');
-const mainVideo = document.querySelector('.player__video');
-const searchForm = document.querySelector('.filters');
-
-const cardTemplate = document.querySelector('.video-card-template');
-const loaderTemplate = document.querySelector('.loader-template');
-const errorTemplate = document.querySelector('.error-template');
-const moreButtonTemplate = document.querySelector('.load-more-template');
+const elements = {
+  list: document.querySelector('.video-list'),
+  results: document.querySelector('.sidebar__results'),
+  screen: document.querySelector('.player__screen'),
+  video: document.querySelector('.player__video'),
+  form: document.querySelector('.filters'),
+  cardTemplate: document.querySelector('.video-card-template'),
+  loaderTemplate: document.querySelector('.loader-template'),
+  errorTemplate: document.querySelector('.error-template'),
+  moreTemplate: document.querySelector('.load-more-template'),
+};
 
 let videos = [];
-
-let currentSearch = {
+let currentPage = 1;
+let searchParams = {
   city: '',
   times: [],
 };
 
-function createRequestUrl(city = '', times = [], page = 1) {
+function buildUrl(page = 1) {
   const url = new URL(API_URL);
 
   url.searchParams.set('pagination[pageSize]', CARDS_PER_PAGE);
   url.searchParams.set('pagination[page]', page);
 
-  if (city.trim()) {
-    url.searchParams.set('filters[city][$containsi]', city.trim());
+  if (searchParams.city.trim()) {
+    url.searchParams.set(
+      'filters[city][$containsi]',
+      searchParams.city.trim()
+    );
   }
 
-  times.forEach((time) => {
+  searchParams.times.forEach((time) => {
     url.searchParams.append('filters[time_of_day][$eqi]', time);
   });
 
   return url.toString();
 }
 
-function showLoader(container) {
-  const loader = loaderTemplate.content.cloneNode(true);
-  container.append(loader);
-}
+function toggleLoader(container, show = true) {
+  const existingLoader = container.querySelector('.loader');
 
-function removeLoader(container) {
-  const loader = container.querySelector('.loader');
+  if (show && !existingLoader) {
+    const loader = elements.loaderTemplate.content.cloneNode(true);
+    container.append(loader);
+  }
 
-  if (loader) {
-    loader.remove();
+  if (!show && existingLoader) {
+    existingLoader.remove();
   }
 }
 
-function showError(message) {
-  removeLoader(videoScreen);
-
-  const error = errorTemplate.content.cloneNode(true);
-  error.querySelector('.error__title').textContent = message;
-
-  videoScreen.append(error);
-}
-
-function removeError() {
-  const error = videoScreen.querySelector('.error');
+function clearError() {
+  const error = elements.screen.querySelector('.error');
 
   if (error) {
     error.remove();
   }
 }
 
-function delay(milliseconds) {
+function displayError(message) {
+  clearError();
+  toggleLoader(elements.screen, false);
+
+  const error = elements.errorTemplate.content.cloneNode(true);
+  error.querySelector('.error__title').textContent = message;
+
+  elements.screen.append(error);
+}
+
+function pause(milliseconds) {
   return new Promise((resolve) => {
     setTimeout(resolve, milliseconds);
   });
@@ -77,69 +81,77 @@ function delay(milliseconds) {
 
 function waitForVideo(video) {
   return new Promise((resolve, reject) => {
-    const handleReady = () => {
+    if (video.readyState >= 3) {
+      resolve();
+      return;
+    }
+
+    const onReady = () => {
       cleanup();
       resolve();
     };
 
-    const handleError = () => {
+    const onError = () => {
       cleanup();
       reject(new Error('Не удалось загрузить видео'));
     };
 
     const cleanup = () => {
-      video.removeEventListener('canplaythrough', handleReady);
-      video.removeEventListener('error', handleError);
+      video.removeEventListener('canplay', onReady);
+      video.removeEventListener('error', onError);
     };
 
-    video.addEventListener('canplaythrough', handleReady, { once: true });
-    video.addEventListener('error', handleError, { once: true });
+    video.addEventListener('canplay', onReady, { once: true });
+    video.addEventListener('error', onError, { once: true });
   });
 }
 
-async function setMainVideo(videoData) {
-  mainVideo.pause();
+async function changeVideo(videoData) {
+  elements.video.pause();
 
-  const loading = waitForVideo(mainVideo);
+  const loading = waitForVideo(elements.video);
 
-  mainVideo.src = `${BASE_URL}${videoData.video.url}`;
-  mainVideo.poster = `${BASE_URL}${videoData.poster.url}`;
-  mainVideo.load();
+  elements.video.src = `${BASE_URL}${videoData.video.url}`;
+  elements.video.poster = `${BASE_URL}${videoData.poster.url}`;
+
+  elements.video.load();
 
   await loading;
 }
 
-function createCards(data) {
-  data.forEach((video) => {
-    const card = cardTemplate.content.cloneNode(true);
+function renderCards(items) {
+  const fragment = document.createDocumentFragment();
+
+  items.forEach((item) => {
+    const card = elements.cardTemplate.content.cloneNode(true);
 
     const link = card.querySelector('.video-card-link');
     const title = card.querySelector('.video-card__title');
     const description = card.querySelector('.video-card__description');
-    const image = card.querySelector('.video-card__preview');
+    const preview = card.querySelector('.video-card__preview');
 
-    link.id = video.id;
-    title.textContent = video.city;
-    description.textContent = video.description;
-    image.src = `${BASE_URL}${video.thumbnail.url}`;
-    image.alt = video.description;
+    link.id = item.id;
+    title.textContent = item.city;
+    description.textContent = item.description;
+    preview.src = `${BASE_URL}${item.thumbnail.url}`;
+    preview.alt = item.description;
 
-    videoList.append(card);
+    fragment.append(card);
   });
+
+  elements.list.append(fragment);
 }
 
-function markCurrentCard(videoId) {
-  const cards = videoList.querySelectorAll('.video-card-link');
-
-  cards.forEach((card) => {
-    card.classList.toggle(
+function setActiveCard(id) {
+  elements.list.querySelectorAll('.video-card-link').forEach((link) => {
+    link.classList.toggle(
       'video-card-link_current',
-      card.id === String(videoId)
+      link.id === String(id)
     );
   });
 }
 
-async function selectVideo(event) {
+async function handleCardClick(event) {
   const link = event.target.closest('.video-card-link');
 
   if (!link) {
@@ -149,54 +161,58 @@ async function selectVideo(event) {
   event.preventDefault();
 
   const selectedVideo = videos.find(
-    (video) => String(video.id) === link.id
+    (item) => String(item.id) === link.id
   );
 
   if (!selectedVideo) {
     return;
   }
 
-  removeError();
-  markCurrentCard(selectedVideo.id);
-  showLoader(videoScreen);
+  clearError();
+  setActiveCard(selectedVideo.id);
+  toggleLoader(elements.screen);
 
   try {
-    await setMainVideo(selectedVideo);
-    await delay(PRELOADER_DELAY);
+    await changeVideo(selectedVideo);
+    await pause(PRELOADER_DELAY);
   } catch (error) {
-    showError('Не удалось загрузить видео :(');
+    displayError('Не удалось загрузить видео :(');
     console.error(error);
     return;
   }
 
-  removeLoader(videoScreen);
-}
-
-function createMoreButton(page) {
-  const button = moreButtonTemplate.content.cloneNode(true);
-  resultsContainer.append(button);
-
-  const buttonInDOM = resultsContainer.querySelector('.load-more');
-  buttonInDOM.dataset.page = page;
+  toggleLoader(elements.screen, false);
 }
 
 function removeMoreButton() {
-  const button = resultsContainer.querySelector('.load-more');
+  const button = elements.results.querySelector('.load-more');
 
   if (button) {
     button.remove();
   }
 }
 
-function updateMoreButton(pagination) {
+function renderMoreButton() {
+  removeMoreButton();
+
+  const fragment = elements.moreTemplate.content.cloneNode(true);
+  const button = fragment.querySelector('.load-more');
+
+  button.dataset.page = currentPage;
+
+  elements.results.append(fragment);
+}
+
+function updatePagination(pagination) {
+  currentPage = pagination.page;
   removeMoreButton();
 
   if (pagination.page < pagination.pageCount) {
-    createMoreButton(pagination.page);
+    renderMoreButton();
   }
 }
 
-async function loadVideos(url) {
+async function requestVideos(url) {
   const response = await fetch(url);
 
   if (!response.ok) {
@@ -206,114 +222,99 @@ async function loadVideos(url) {
   return response.json();
 }
 
-async function displayVideos(url) {
-  showLoader(videoScreen);
-  showLoader(resultsContainer);
+async function showResults() {
+  toggleLoader(elements.screen);
+  toggleLoader(elements.results);
 
   try {
-    const data = await loadVideos(url);
+    const data = await requestVideos(buildUrl());
 
     if (!data.results || data.results.length === 0) {
       throw new Error('not-found');
     }
 
     videos = data.results;
+    renderCards(videos);
 
-    createCards(videos);
+    await changeVideo(videos[0]);
 
-    await setMainVideo(videos[0]);
+    setActiveCard(videos[0].id);
 
-    markCurrentCard(videos[0].id);
+    await pause(PRELOADER_DELAY);
 
-    await delay(PRELOADER_DELAY);
+    elements.results.classList.add('custom-scrollbar');
 
-    resultsContainer.classList.add('custom-scrollbar');
-
-    updateMoreButton(data.pagination);
+    updatePagination(data.pagination);
   } catch (error) {
-    if (error.message === 'not-found') {
-      showError('Нет подходящих видео =(');
-    } else {
-      showError('Ошибка получения данных :(');
-    }
+    const message = error.message === 'not-found'
+      ? 'Нет подходящих видео =('
+      : 'Ошибка получения данных :(';
 
+    displayError(message);
     console.error(error);
   } finally {
-    removeLoader(videoScreen);
-    removeLoader(resultsContainer);
+    toggleLoader(elements.screen, false);
+    toggleLoader(elements.results, false);
   }
 }
 
-async function loadMoreVideos() {
-  const button = resultsContainer.querySelector('.load-more');
+async function showNextPage() {
+  const button = elements.results.querySelector('.load-more');
 
-  if (!button) {
+  if (!button || button.disabled) {
     return;
   }
 
   button.disabled = true;
 
-  const currentPage = Number(button.dataset.page) + 1;
-
-  const url = createRequestUrl(
-    currentSearch.city,
-    currentSearch.times,
-    currentPage
-  );
-
   try {
-    const data = await loadVideos(url);
+    const nextPage = currentPage + 1;
+    const data = await requestVideos(buildUrl(nextPage));
 
-    videos = videos.concat(data.results);
+    videos = [...videos, ...data.results];
 
-    createCards(data.results);
-
-    updateMoreButton(data.pagination);
-
-    resultsContainer.classList.add('custom-scrollbar');
+    renderCards(data.results);
+    updatePagination(data.pagination);
   } catch (error) {
     button.disabled = false;
     console.error(error);
   }
 }
 
-function getSearchData() {
-  const city = searchForm.querySelector('input[name="city"]');
-  const checkboxes = searchForm.querySelectorAll(
-    'input[name="time"]:checked'
+function readFilters() {
+  const cityInput = elements.form.querySelector('[name="city"]');
+  const checkedTimes = elements.form.querySelectorAll(
+    '[name="time"]:checked'
   );
 
   return {
-    city: city.value,
-    times: [...checkboxes].map((checkbox) => checkbox.value),
+    city: cityInput.value,
+    times: Array.from(checkedTimes, (checkbox) => checkbox.value),
   };
 }
 
-searchForm.addEventListener('submit', (event) => {
+function handleSearch(event) {
   event.preventDefault();
 
-  currentSearch = getSearchData();
-
-  videoList.replaceChildren();
-  removeMoreButton();
-  removeError();
-
+  searchParams = readFilters();
   videos = [];
+  currentPage = 1;
 
-  const url = createRequestUrl(
-    currentSearch.city,
-    currentSearch.times
-  );
+  elements.list.replaceChildren();
 
-  displayVideos(url);
-});
+  removeMoreButton();
+  clearError();
 
-videoList.addEventListener('click', selectVideo);
+  showResults();
+}
 
-resultsContainer.addEventListener('click', (event) => {
+elements.form.addEventListener('submit', handleSearch);
+elements.list.addEventListener('click', handleCardClick);
+
+elements.results.addEventListener('click', (event) => {
   if (event.target.closest('.load-more')) {
-    loadMoreVideos();
+    showNextPage();
   }
 });
 
-displayVideos(createRequestUrl());
+showResults();

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="color-scheme" content="dark">
+
     <title>Посмотри в окно</title>
 
     <link rel="stylesheet" href="./fonts/fonts.css">
@@ -18,9 +19,9 @@
   <body class="page">
     <main class="workspace">
       <section class="player">
-        <div class="player__screen">
+        <div class="player__screen result__video-container">
           <video
-            class="player__video"
+            class="player__video result__video"
             src=""
             poster=""
             controls
@@ -94,34 +95,34 @@
           в окно
         </h1>
 
-        <div class="sidebar__results">
-          <ul class="video-list"></ul>
+        <div class="sidebar__results content__list-container">
+          <ul class="video-list content__list"></ul>
         </div>
       </section>
     </main>
 
-    <template class="loader-template">
-      <div class="loader">
-        <div class="loader__animation">
-          <div class="loader__square"></div>
-          <div class="loader__square"></div>
-          <div class="loader__square"></div>
-          <div class="loader__square"></div>
+    <template class="loader-template preloader-template">
+      <div class="loader preloader">
+        <div class="loader__animation preloader-chasing-squares">
+          <div class="loader__square square"></div>
+          <div class="loader__square square"></div>
+          <div class="loader__square square"></div>
+          <div class="loader__square square"></div>
         </div>
       </div>
     </template>
 
-    <template class="video-card-template">
+    <template class="video-card-template cards-list-item-template">
       <li class="video-list__item">
-        <a class="video-card-link" href="#0">
+        <a class="video-card-link content__card-link" href="#0">
           <article class="video-card">
             <div class="video-card__info">
-              <h2 class="video-card__title"></h2>
-              <p class="video-card__description"></p>
+              <h2 class="video-card__title content__video-card-title"></h2>
+              <p class="video-card__description content__video-card-description"></p>
             </div>
 
             <img
-              class="video-card__preview"
+              class="video-card__preview content__video-card-thumbnail"
               src=""
               alt=""
               loading="lazy"
@@ -131,8 +132,8 @@
       </li>
     </template>
 
-    <template class="load-more-template">
-      <button class="button load-more" type="button">
+    <template class="load-more-template more-button-template">
+      <button class="button load-more more-button" type="button">
         Показать ещё
       </button>
     </template>
